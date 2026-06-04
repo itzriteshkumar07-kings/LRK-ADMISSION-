@@ -1,598 +1,301 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Next-Gen Multi-Cam AR Spatial Particle Vector System</title>
-    
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<title>R07 Nano Blueprint AR</title>
 
-    <style>
-        :root {
-            --neon-cyan: #00f3ff;
-            --neon-purple: #bd00ff;
-            --neon-crimson: #ff0055;
-            --neon-emerald: #00ff66;
-            --panel-bg: rgba(6, 10, 23, 0.75);
-            --cyber-border: rgba(0, 243, 255, 0.25);
-            --radius: 16px;
-        }
+<style>
 
-        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
-        body, html { width: 100%; height: 100%; overflow: hidden; background-color: #02040a; font-family: 'Rajdhani', sans-serif; color: #ffffff; }
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
 
-        #viewport-container {
-            position: relative;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
+html,body{
+width:100%;
+height:100%;
+overflow:hidden;
+background:#02040a;
+font-family:Arial,sans-serif;
+}
 
-        /* DYNAMIC CAMERA FEED MATRIX */
-        #webcam {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            opacity: 0.3;
-            z-index: 1;
-            transition: opacity 0.4s, transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-        }
+#video{
+position:absolute;
+top:0;
+left:0;
+width:100%;
+height:100%;
+object-fit:cover;
+opacity:.35;
+transform:scaleX(-1);
+z-index:1;
+}
 
-        /* HARDWARE ACCELERATED GRAPHICS CANVAS OVERLAY */
-        #renderCanvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 2;
-            pointer-events: none;
-            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-        }
+#canvas{
+position:absolute;
+top:0;
+left:0;
+width:100%;
+height:100%;
+z-index:2;
+pointer-events:none;
+}
 
-        /* CAMERA ORIENTATION MIRRORING STYLES */
-        .mirror-mode { transform: scaleX(-1); }
-        .normal-mode { transform: scaleX(1); }
+.hud{
+position:absolute;
+top:20px;
+left:20px;
+right:20px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+z-index:5;
+}
 
-        /* ULTRA PREMIUM CYBER HUD INTERFACE */
-        .hud-overlay {
-            position: absolute;
-            inset: 0;
-            z-index: 3;
-            pointer-events: none;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            padding: 30px;
-        }
-        .interactive { pointer-events: auto; }
+.panel{
 
-        .glass-panel {
-            background: var(--panel-bg);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid var(--cyber-border);
-            border-radius: var(--radius);
-            padding: 18px 28px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5), inset 0 0 15px rgba(255, 255, 255, 0.03);
-        }
+background:rgba(0,0,0,.45);
 
-        .header-deck { display: flex; justify-content: space-between; align-items: center; width: 100%; }
-        .sys-title {
-            font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: 2px;
-            background: linear-gradient(to right, #ffffff, var(--neon-cyan), var(--neon-purple));
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-            display: flex; align-items: center; gap: 12px;
-        }
+backdrop-filter:blur(15px);
 
-        .telemetry-node { display: flex; gap: 25px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
-        .status-badge { display: flex; align-items: center; gap: 8px; }
-        .pulse-dot {
-            width: 10px; height: 10px; background-color: var(--neon-emerald); border-radius: 50%;
-            box-shadow: 0 0 12px var(--neon-emerald); animation: pulseGlow 1.8s infinite;
-        }
+border:1px solid rgba(0,243,255,.3);
 
-        .control-footer { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; }
-        .color-palette { display: flex; flex-direction: column; gap: 12px; }
-        .palette-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: rgba(255, 255, 255, 0.5); font-weight: 700; }
-        .swatch-group { display: flex; gap: 14px; }
-        
-        .color-swatch {
-            width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
-            border: 2px solid transparent; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 0 4px 10px rgba(0,0,0,0.4); position: relative;
-        }
-        .color-swatch:hover { transform: scale(1.2) translateY(-2px); }
-        .color-swatch.active { border-color: #ffffff; box-shadow: 0 0 20px currentColor; }
+padding:15px;
 
-        /* ACTION ACTION CONTROL DECKS */
-        .btn-cluster { display: flex; gap: 14px; }
-        .sys-btn {
-            background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
-            color: #fff; padding: 12px 24px; border-radius: 10px; font-family: 'Orbitron', sans-serif;
-            font-size: 13px; letter-spacing: 1px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            display: flex; align-items: center; gap: 10px; font-weight: 600;
-        }
-        .sys-btn:hover { background: rgba(0, 243, 255, 0.1); border-color: var(--neon-cyan); box-shadow: 0 0 20px rgba(0, 243, 255, 0.25); transform: translateY(-2px); }
-        .sys-btn.active-mode { background: rgba(189, 0, 255, 0.15); border-color: var(--neon-purple); box-shadow: 0 0 20px rgba(189, 0, 255, 0.3); }
+border-radius:15px;
 
-        #gestureStatusCard { font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 700; text-shadow: 0 0 10px currentColor; }
+color:white;
+}
 
-        /* ONBOARD INITIALIZATION DIALOGUE */
-        .instruction-modal {
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 4;
-            width: min(92%, 440px); text-align: center; pointer-events: auto; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .instruction-modal h3 { font-family: 'Orbitron', sans-serif; margin-bottom: 14px; color: var(--neon-cyan); font-size: 20px; letter-spacing: 1px; }
-        .instruction-modal p { font-size: 14px; opacity: 0.75; line-height: 1.6; margin-bottom: 12px; }
-        .gesture-legend { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 15px; }
+.title{
 
-        @keyframes pulseGlow { 0%, 100% { opacity: 0.6; transform: scale(1); } 50% { opacity: 1; transform: scale(1.15); } }
-        @media (max-width: 900px) {
-            .header-deck { flex-direction: column; gap: 16px; align-items: flex-start; }
-            .control-footer { flex-direction: column; align-items: flex-start; gap: 20px; width: 100%; }
-            .btn-cluster { width: 100%; } .sys-btn { flex: 1; justify-content: center; }
-        }
-    </style>
+font-size:22px;
+
+font-weight:bold;
+
+color:#00f3ff;
+
+text-shadow:0 0 15px #00f3ff;
+
+}
+
+.status{
+
+margin-top:8px;
+
+font-size:14px;
+
+color:#9dfcff;
+
+}
+
+.controls{
+
+position:absolute;
+
+bottom:20px;
+
+left:20px;
+
+right:20px;
+
+display:flex;
+
+gap:10px;
+
+flex-wrap:wrap;
+
+z-index:5;
+
+}
+
+button{
+
+flex:1;
+
+min-width:120px;
+
+padding:12px;
+
+border:none;
+
+border-radius:12px;
+
+background:rgba(0,243,255,.15);
+
+color:white;
+
+font-weight:bold;
+
+cursor:pointer;
+
+border:1px solid rgba(0,243,255,.4);
+
+}
+
+button:hover{
+
+background:rgba(0,243,255,.25);
+
+}
+
+.blueprint-grid{
+
+position:absolute;
+
+top:0;
+
+left:0;
+
+width:100%;
+
+height:100%;
+
+background-image:
+linear-gradient(
+rgba(0,243,255,.05) 1px,
+transparent 1px
+),
+linear-gradient(
+90deg,
+rgba(0,243,255,.05) 1px,
+transparent 1px
+);
+
+background-size:40px 40px;
+
+z-index:0;
+
+}
+
+</style>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js"></script>
 </head>
+
 <body>
 
-    <div id="viewport-container">
-        <video id="webcam" autoplay playsinline muted></video>
-        <canvas id="renderCanvas"></canvas>
+<div class="blueprint-grid"></div>
 
-        <div id="welcomeGuide" class="glass-panel instruction-modal">
-            <h3><i class="fa-solid fa-sync fa-spin" style="color: var(--neon-cyan)"></i> LINKING SPATIAL CORE</h3>
-            <p>Camera feed calibrated. Present your hand to lock coordinates. Use gesture triggers to morph engine states dynamically:</p>
-            <div class="gesture-legend">
-                <div><i class="fa-solid fa-pen-nib" style="color:var(--neon-cyan)"></i> <strong>Index Finger:</strong> Smooth Draw</div>
-                <div><i class="fa-solid fa-hand" style="color:var(--neon-emerald)"></i> <strong>Open Hand:</strong> Flow Particles</div>
-                <div><i class="fa-solid fa-hand-fist" style="color:var(--neon-crimson)"></i> <strong>Fist Mode:</strong> Clear Buffer</div>
-                <div><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--neon-purple)"></i> <strong>Victory Sign:</strong> Cycle Colors</div>
-            </div>
-        </div>
+<video
+id="video"
+autoplay
+playsinline
+muted>
+</video>
 
-        <div class="hud-overlay">
-            <div class="header-deck glass-panel interactive">
-                <div class="sys-title">
-                    <i class="fa-solid fa-circle-nodes"></i> SMART AR VECTOR CORE
-                </div>
-                <div class="telemetry-node">
-                    <div class="status-badge">
-                        <div class="pulse-dot"></div>
-                        <span>Tracking: <span id="trackingState" style="font-weight: 700; color:var(--neon-emerald)">STANDBY</span></span>
-                    </div>
-                    <div class="status-badge">
-                        <i class="fa-solid fa-fingerprint" style="color: var(--neon-cyan);"></i>
-                        <span>Gesture: <span id="gestureStatusCard">NONE</span></span>
-                    </div>
-                </div>
-            </div>
+<canvas id="canvas"></canvas>
 
-            <div class="control-footer">
-                <div class="color-palette glass-panel interactive">
-                    <span class="palette-label">Energy Core Hex Frequency</span>
-                    <div class="swatch-group">
-                        <div class="color-swatch active" style="background: #00f3ff; color: #00f3ff;" data-color="#00f3ff"></div>
-                        <div class="color-swatch" style="background: #bd00ff; color: #bd00ff;" data-color="#bd00ff"></div>
-                        <div class="color-swatch" style="background: #ff0055; color: #ff0055;" data-color="#ff0055"></div>
-                        <div class="color-swatch" style="background: #00ff66; color: #00ff66;" data-color="#00ff66"></div>
-                    </div>
-                </div>
+<div class="hud">
 
-                <div class="btn-cluster interactive">
-                    <button id="cameraToggleBtn" class="sys-btn active-mode"><i class="fa-solid fa-camera-rotate"></i> Front Cam</button>
-                    <button id="toggleCamBtn" class="sys-btn"><i class="fa-solid fa-video-slash"></i> Toggle Feed</button>
-                    <button id="clearCanvasBtn" class="sys-btn"><i class="fa-solid fa-trash-can"></i> Flush Canvas</button>
-                </div>
-            </div>
-        </div>
-    </div>
-<div id="fps">FPS : 0</div>
+<div class="panel">
 
-<button id="saveBtn">
-Save Screenshot
+<div class="title">
+R07 NANO BLUEPRINT AR
+</div>
+
+<div class="status">
+Camera : <span id="camStatus">Loading...</span>
+</div>
+
+<div class="status">
+Mode : <span id="modeStatus">Standby</span>
+</div>
+
+<div class="status">
+Objects : <span id="objectCount">0</span>
+</div>
+
+</div>
+
+</div>
+
+<div class="controls">
+
+<button id="switchCam">
+📷 Switch Camera
 </button>
 
-<button id="fullBtn">
-Fullscreen
+<button id="clearCanvas">
+🗑 Clear Canvas
 </button>
-    <script>
-        const video = document.getElementById('webcam');
-        const canvas = document.getElementById('renderCanvas');
-        const ctx = canvas.getContext('2d');
-        
-        // Advanced System Pipeline Buffers
-        let activeParticles = [];
-        let drawingPointsRibbon = [];
-        const MAX_PARTICLES_CEILING = 300;
-        const RIBBON_LIFESPAN = 4000; // Time window tracking duration (ms)
-        
-        // System Config Operational States
-        let activeNeonColor = '#00f3ff';
-        const colorPaletteArray = ['#00f3ff', '#bd00ff', '#ff0055', '#00ff66'];
-        let colorCounterIndex = 0;
-        let lastColorShiftTimeState = 0;
-        let isCamFeedVisible = true;
-        
-        // CAMERA CORE VARIABLES (FRONT/BACK SYSTEM)
-        let currentFacingMode = 'user'; // 'user' = Front, 'environment' = Back
-        let currentLocalStream = null;
 
-        // UI DOM Tracking Targets
-        const trackingStateNode = document.getElementById('trackingState');
-        const gestureStatusNode = document.getElementById('gestureStatusCard');
-        const welcomeGuideNode = document.getElementById('welcomeGuide');
-        const cameraToggleBtn = document.getElementById('cameraToggleBtn');
+<button id="saveProject">
+💾 Save
+</button>
 
-        // Last Coordinate Variables for Velocity Computations
-        let lastRecordedX = 0;
-        let lastRecordedY = 0;
+<button id="loadProject">
+📂 Load
+</button>
 
-        // =====================================================
-        // SMART VARIABLE VELOCITY PARTICLE CORE
-        // =====================================================
-        class SmartParticle {
-            constructor(x, y, colorStr, velocityX = 0, velocityY = 0) {
-                this.x = x;
-                this.y = y;
-                this.color = colorStr;
-                // Inherited movement velocity + localized random scattering explosion offsets
-                this.vx = (velocityX * 0.25) + (Math.random() - 0.5) * 3.5;
-                this.vy = (velocityY * 0.25) + (Math.random() - 0.5) * 3.5;
-                this.baseRadius = Math.random() * 5 + 2;
-                this.radius = this.baseRadius;
-                this.life = 1.0;
-                this.decay = Math.random() * 0.015 + 0.012;
-            }
+</div>
 
-            update() {
-                this.x += this.vx;
-                this.y += this.vy;
-                this.vx *= 0.98; // Atmospheric fluid friction dampening
-                this.vy *= 0.98;
-                this.life -= this.decay;
-                this.radius = Math.max(0, this.baseRadius * this.life);
-            }
+<script>
 
-            draw(targetCtx) {
-                if (this.life <= 0) return;
-                targetCtx.beginPath();
-                targetCtx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-                targetCtx.fillStyle = this.color;
-                targetCtx.fill();
-            }
-        }
+const video =
+document.getElementById("video");
 
-        function resizeGraphicsContainer() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resizeGraphicsContainer);
-        resizeGraphicsContainer();
+const canvas =
+document.getElementById("canvas");
 
-        // =====================================================
-        // MULTI-CAMERA STREAM CONTROLLER ENGINE
-        // =====================================================
-        async function initializeHardwareCamera(facingModeTarget) {
-            // Terminate existing stream allocations to avoid hardware locking exceptions
-            if (currentLocalStream) {
-                currentLocalStream.getTracks().forEach(track => track.stop());
-            }
+const ctx =
+canvas.getContext("2d");
 
-            // Sync visual UI alignment transformations matching standard perception parameters
-            if (facingModeTarget === 'user') {
-                video.className = 'mirror-mode';
-                canvas.className = 'mirror-mode';
-                cameraToggleBtn.innerHTML = `<i class="fa-solid fa-camera-rotate"></i> Front Cam`;
-                cameraToggleBtn.classList.add('active-mode');
-            } else {
-                video.className = 'normal-mode';
-                canvas.className = 'normal-mode';
-                cameraToggleBtn.innerHTML = `<i class="fa-solid fa-camera"></i> Back Cam`;
-                cameraToggleBtn.classList.remove('active-mode');
-            }
+canvas.width =
+window.innerWidth;
 
-            const streamConstraints = {
-                video: {
-                    facingMode: facingModeTarget,
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 }
-                },
-                audio: false
-            };
+canvas.height =
+window.innerHeight;
 
-            try {
-                currentLocalStream = await navigator.mediaDevices.getUserMedia(streamConstraints);
-                video.srcObject = currentLocalStream;
-                currentFacingMode = facingModeTarget;
-            } catch (err) {
-                console.error("Camera Initialization Vector Failed: ", err);
-                alert("Failed to access requested camera device node interface.");
-            }
-        }
+let currentCamera =
+"user";
 
-        // =====================================================
-        // MEDIAPIPE FRAME DELEGATE CAPTURE LOOP
-        // =====================================================
-        const handsVisionEngine = new Hands({
-            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-        });
-
-        handsVisionEngine.setOptions({
-            maxNumHands: 1,
-            modelComplexity: 0, // 0 forcing ultra-low compute frame pipelines (smooth for mobile)
-            minDetectionConfidence: 0.55,
-            minTrackingConfidence: 0.55
-        });
-
-        handsVisionEngine.onResults(processHandSpatialTrackingVector);
-
-        // Native High-Speed Frame Dispatch Engine Loop
-        async function runHardwareProcessingTick() {
-            if (video.readyState >= 3 && isCamFeedVisible) {
-                await handsVisionEngine.send({ image: video });
-            }
-            requestAnimationFrame(runHardwareProcessingTick);
-        }
-        
-        // Boot initial stream components
-        initializeHardwareCamera('user').then(() => {
-            requestAnimationFrame(runHardwareProcessingTick);
-        });
-
-        // =====================================================
-        // GESTURE POSTURE EVALUATOR MATRIX
-        // =====================================================
-        function identifySpatialPosture(landmarks) {
-            const joints = {
-                thumb:  landmarks[4].y < landmarks[3].y,
-                index:  landmarks[8].y < landmarks[6].y,
-                middle: landmarks[12].y < landmarks[10].y,
-                ring:   landmarks[16].y < landmarks[14].y,
-                pinky:  landmarks[20].y < landmarks[18].y
-            };
-
-            if (joints.index && joints.middle && !joints.ring && !joints.pinky) return 'VICTORY_CYCLE';
-            if (joints.index && !joints.middle && !joints.ring && !joints.pinky) return 'SMART_DRAW';
-            if (joints.index && joints.middle && joints.ring && joints.pinky) return 'STREAM_SPRAY';
-            if (!joints.index && !joints.middle && !joints.ring && !joints.pinky) return 'FIST_PURGE';
-            return 'HOVER_SCAN';
-        }
-
-        // =====================================================
-        // LIVE COORDINATE AND GRAPHICS BALANCER
-        // =====================================================
-        function processHandSpatialTrackingVector(results) {
-            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-                if (welcomeGuideNode.style.display !== 'none') {
-                    welcomeGuideNode.style.opacity = '0';
-                    setTimeout(() => welcomeGuideNode.style.display = 'none', 500);
-                }
-
-                trackingStateNode.innerText = "LOCKED";
-                trackingStateNode.style.color = "var(--neon-cyan)";
-
-                const activeHand = results.multiHandLandmarks[0];
-                const indexTip = activeHand[8]; // Isolate index tip point structure
-                
-                const mappedPixelX = indexTip.x * canvas.width;
-                const mappedPixelY = indexTip.y * canvas.height;
-
-                // Compute instantaneous structural movement velocity vector
-                const velocityDeltaX = mappedPixelX - lastRecordedX;
-                const velocityDeltaY = mappedPixelY - lastRecordedY;
-
-                const trackingIntentPosture = identifySpatialPosture(activeHand);
-
-                switch (trackingIntentPosture) {
-                    case 'SMART_DRAW':
-                        gestureStatusNode.innerText = "AIR-DRAW PATH";
-                        gestureStatusNode.style.color = "var(--neon-cyan)";
-                        
-                        drawingPointsRibbon.push({ x: mappedPixelX, y: mappedPixelY, timestamp: Date.now() });
-                        
-                        // Emit smart particles scaled dynamically by movement velocity profiles
-                        const structuralMovementSpeed = Math.hypot(velocityDeltaX, velocityDeltaY);
-                        const dynamicEmissionsCount = Math.min(6, Math.floor(structuralMovementSpeed / 4) + 1);
-
-                        for (let i = 0; i < dynamicEmissionsCount; i++) {
-                            if (activeParticles.length < MAX_PARTICLES_CEILING) {
-                                activeParticles.push(new SmartParticle(mappedPixelX, mappedPixelY, activeNeonColor, velocityDeltaX, velocityDeltaY));
-                            }
-                        }
-                        break;
-
-                    case 'STREAM_SPRAY':
-                        gestureStatusNode.innerText = "ENERGY SPRAY";
-                        gestureStatusNode.style.color = "var(--neon-emerald)";
-                        for (let i = 0; i < 7; i++) {
-                            if (activeParticles.length < MAX_PARTICLES_CEILING) {
-                                activeParticles.push(new SmartParticle(mappedPixelX, mappedPixelY, activeNeonColor, 0, 0));
-                            }
-                        }
-                        break;
-
-                    case 'FIST_PURGE':
-                        gestureStatusNode.innerText = "CLEAR FLUSH";
-                        gestureStatusNode.style.color = "var(--neon-crimson)";
-                        drawingPointsRibbon = [];
-                        break;
-
-                    case 'VICTORY_CYCLE':
-                        gestureStatusNode.innerText = "COLOR CYCLE";
-                        gestureStatusNode.style.color = "var(--neon-purple)";
-                        
-                        let currentClock = Date.now();
-                        if (currentClock - lastColorShiftTimeState > 700) {
-                            colorCounterIndex = (colorCounterIndex + 1) % colorPaletteArray.length;
-                            activeNeonColor = colorPaletteArray[colorCounterIndex];
-                            
-                            document.querySelectorAll('.color-swatch').forEach(swatch => {
-                                swatch.classList.remove('active');
-                                if (swatch.getAttribute('data-color') === activeNeonColor) swatch.classList.add('active');
-                            });
-                            lastColorShiftTimeState = currentClock;
-                        }
-                        break;
-
-                    default:
-                        gestureStatusNode.innerText = "VECTOR HOVER";
-                        gestureStatusNode.style.color = "#ffffff";
-                        break;
-                }
-
-                lastRecordedX = mappedPixelX;
-                lastRecordedY = mappedPixelY;
-
-            } else {
-                trackingStateNode.innerText = "STANDBY";
-                trackingStateNode.style.color = "var(--neon-emerald)";
-                gestureStatusNode.innerText = "NONE";
-                gestureStatusNode.style.color = "#ffffff";
-            }
-        }
-
-        // =====================================================
-        // SMART BEZIER GRAPHICS PIPELINE COMPILER (60FPS Clock)
-        // =====================================================
-        function pipelineMasterRenderLoop() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            const renderTimeTrack = Date.now();
-            // Evict stale coordinates from historical point structure array dynamically
-            drawingPointsRibbon = drawingPointsRibbon.filter(pt => renderTimeTrack - pt.timestamp < RIBBON_LIFESPAN);
-
-            // DRAWING EFFECT VIA BEZIER CURVE SMOOTHING
-            if (drawingPointsRibbon.length > 1) {
-                ctx.save();
-                ctx.globalCompositeOperation = "lighter";
-                
-                // Pass 1: Outer glowing diffused aura mapping
-                ctx.beginPath();
-                ctx.moveTo(drawingPointsRibbon[0].x, drawingPointsRibbon[0].y);
-                
-                // Construct natural organic curve paths using coordinate midpoints instead of rigid straight segments
-                for (let i = 1; i < drawingPointsRibbon.length - 1; i++) {
-                    const controlMidX = (drawingPointsRibbon[i].x + drawingPointsRibbon[i + 1].x) / 2;
-                    const controlMidY = (drawingPointsRibbon[i].y + drawingPointsRibbon[i + 1].y) / 2;
-                    ctx.quadraticCurveTo(drawingPointsRibbon[i].x, drawingPointsRibbon[i].y, controlMidX, controlMidY);
-                }
-                
-                ctx.strokeStyle = activeNeonColor;
-                ctx.lineWidth = 16;
-                ctx.lineCap = "round";
-                ctx.lineJoin = "round";
-                ctx.globalAlpha = 0.18;
-                ctx.stroke();
-
-                // Pass 2: High density laser white internal core line
-                ctx.beginPath();
-                ctx.moveTo(drawingPointsRibbon[0].x, drawingPointsRibbon[0].y);
-                for (let i = 1; i < drawingPointsRibbon.length - 1; i++) {
-                    const controlMidX = (drawingPointsRibbon[i].x + drawingPointsRibbon[i + 1].x) / 2;
-                    const controlMidY = (drawingPointsRibbon[i].y + drawingPointsRibbon[i + 1].y) / 2;
-                    ctx.quadraticCurveTo(drawingPointsRibbon[i].x, drawingPointsRibbon[i].y, controlMidX, controlMidY);
-                }
-                ctx.strokeStyle = "#ffffff";
-                ctx.lineWidth = 5;
-                ctx.lineCap = "round";
-                ctx.lineJoin = "round";
-                ctx.globalAlpha = 0.9;
-                ctx.stroke();
-                
-                ctx.restore();
-            }
-
-            // RENDERING FLOATING PARTICLE DYNAMICS
-            ctx.save();
-            ctx.globalCompositeOperation = "lighter";
-            for (let i = activeParticles.length - 1; i >= 0; i--) {
-                let particle = activeParticles[i];
-                particle.update();
-                if (particle.life <= 0) {
-                    activeParticles.splice(i, 1);
-                } else {
-                    particle.draw(ctx);
-                }
-            }
-            ctx.restore();
-
-            requestAnimationFrame(pipelineMasterRenderLoop);
-        }
-        requestAnimationFrame(pipelineMasterRenderLoop);
-
-        // =====================================================
-        // HUD INTERACTIVE BUTTON EVENT LISTENERS
-        // =====================================================
-        document.querySelectorAll('.color-swatch').forEach(swatch => {
-            swatch.addEventListener('click', function() {
-                document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
-                this.classList.add('active');
-                activeNeonColor = this.getAttribute('data-color');
-                colorCounterIndex = colorPaletteArray.indexOf(activeNeonColor);
-            });
-        });
-
-        // DYNAMIC CAMERA SELECTION ROUTING CLICK EVENT
-        document.getElementById('cameraToggleBtn').addEventListener('click', () => {
-            const nextMode = (currentFacingMode === 'user') ? 'environment' : 'user';
-            initializeHardwareCamera(nextMode);
-        });
-
-        document.getElementById('clearCanvasBtn').addEventListener('click', () => {
-            drawingPointsRibbon = [];
-            activeParticles = [];
-        });
-
-        document.getElementById('toggleCamBtn').addEventListener('click', () => {
-            isCamFeedVisible = !isCamFeedVisible;
-            video.style.opacity = isCamFeedVisible ? "0.3" : "0.0";
-        });
-    </script>
-    <script>
-
-const video=document.getElementById("video");
-const canvas=document.getElementById("canvas");
-const ctx=canvas.getContext("2d");
-
-const status=document.getElementById("status");
-
-let currentMode="user";
-let stream;
-
-canvas.width=window.innerWidth;
-canvas.height=window.innerHeight;
+let stream = null;
 
 async function startCamera(mode){
 
-if(stream){
-stream.getTracks().forEach(track=>track.stop());
-}
-
 try{
 
-stream=await navigator.mediaDevices.getUserMedia({
+if(stream){
+
+stream
+.getTracks()
+.forEach(
+track=>track.stop()
+);
+
+}
+
+stream =
+await navigator
+.mediaDevices
+.getUserMedia({
+
 video:{
 facingMode:mode
 },
+
 audio:false
+
 });
 
-video.srcObject=stream;
+video.srcObject =
+stream;
 
-status.innerText="Camera Active";
+document
+.getElementById("camStatus")
+.innerText =
+"Connected";
 
 }
 catch(err){
 
-status.innerText=err.name;
+document
+.getElementById("camStatus")
+.innerText =
+err.name;
 
 console.log(err);
 
@@ -600,264 +303,122 @@ console.log(err);
 
 }
 
-document.getElementById("switchCam").onclick=()=>{
+document
+.getElementById("switchCam")
+.addEventListener(
+"click",
+()=>{
 
-currentMode=
-currentMode==="user"
-?"environment"
-:"user";
+currentCamera =
+currentCamera === "user"
+?
+"environment"
+:
+"user";
 
-startCamera(currentMode);
+startCamera(
+currentCamera
+);
 
-};
+}
+);
 
-startCamera(currentMode);
+document
+.getElementById("clearCanvas")
+.addEventListener(
+"click",
+()=>{
 
-const hands=new Hands({
-locateFile:(file)=>
-`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+ctx.clearRect(
+0,
+0,
+canvas.width,
+canvas.height
+);
+
+}
+);
+
+window.addEventListener(
+"resize",
+()=>{
+
+canvas.width =
+window.innerWidth;
+
+canvas.height =
+window.innerHeight;
+
+}
+);
+
+startCamera(
+currentCamera
+);
+
+</script>
+<script>// =====================
+// MEDIAPIPE HAND SYSTEM
+// =====================
+
+const hands = new Hands({
+    locateFile: (file) =>
+    `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
 });
 
 hands.setOptions({
-maxNumHands:1,
-modelComplexity:0,
-minDetectionConfidence:.5,
-minTrackingConfidence:.5
+    maxNumHands: 2,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.6,
+    minTrackingConfidence: 0.6
 });
 
-hands.onResults(results=>{
+let handData = [];
 
-ctx.clearRect(0,0,canvas.width,canvas.height);
+hands.onResults((results)=>{
 
-if(results.multiHandLandmarks){
+    handData = [];
 
-results.multiHandLandmarks.forEach(hand=>{
+    if(results.multiHandLandmarks){
 
-for(let point of hand){
+        results.multiHandLandmarks.forEach(hand=>{
 
-let x=point.x*canvas.width;
-let y=point.y*canvas.height;
+            handData.push(hand);
 
-ctx.beginPath();
-ctx.arc(x,y,6,0,Math.PI*2);
-ctx.fillStyle="#00f3ff";
-ctx.shadowBlur=20;
-ctx.shadowColor="#00f3ff";
-ctx.fill();
+        });
 
-}
-
-const tip=hand[8];
-
-let tx=tip.x*canvas.width;
-let ty=tip.y*canvas.height;
-
-for(let i=0;i<8;i++){
-
-ctx.beginPath();
-
-ctx.arc(
-tx+(Math.random()-0.5)*50,
-ty+(Math.random()-0.5)*50,
-3,
-0,
-Math.PI*2
-);
-
-ctx.fillStyle="#bd00ff";
-ctx.fill();
-
-}
-
-});
-
-status.innerText="Hand Detected";
-
-}
-else{
-
-status.innerText="Searching Hand";
-
-}
-
-});
-
-async function detect(){
-
-if(video.readyState>=2){
-
-await hands.send({
-image:video
-});
-
-}
-
-requestAnimationFrame(detect);
-
-}
-
-detect();
-
-</script>
-<script>
-
-let fps=0;
-let frames=0;
-let lastTime=performance.now();
-
-function updateFPS(){
-
-frames++;
-
-let now=performance.now();
-
-if(now-lastTime>=1000){
-
-fps=frames;
-frames=0;
-lastTime=now;
-
-document.getElementById("fps").innerText=
-"FPS : "+fps;
-
-}
-
-requestAnimationFrame(updateFPS);
-
-}
-
-updateFPS();
-
-function randomColor(){
-
-const colors=[
-"#00f3ff",
-"#bd00ff",
-"#ff0055",
-"#00ff66",
-"#ffff00",
-"#ff8800"
-];
-
-return colors[
-Math.floor(
-Math.random()*colors.length
-)
-];
-
-}
-
-function saveScreenshot(){
-
-const link=document.createElement("a");
-
-link.download="AR_Screenshot.png";
-
-link.href=
-canvas.toDataURL("image/png");
-
-link.click();
-
-}
-
-document
-.getElementById("saveBtn")
-.addEventListener(
-"click",
-saveScreenshot
-);
-
-function toggleFullscreen(){
-
-if(!document.fullscreenElement){
-
-document.documentElement
-.requestFullscreen();
-
-}
-else{
-
-document.exitFullscreen();
-
-}
-
-}
-
-document
-.getElementById("fullBtn")
-.addEventListener(
-"click",
-toggleFullscreen
-);
-
-setInterval(()=>{
-
-if(activeParticles.length>500){
-
-activeParticles=[];
-
-}
-
-},5000);
-
-</script>
-    <script>
-
-const savedShapes = [];
-
-class BlueprintBox{
-
-    constructor(x,y,size,color){
-        this.x=x;
-        this.y=y;
-        this.size=size;
-        this.color=color;
     }
 
-    draw(ctx){
+});
 
-        ctx.save();
+// =====================
+// HAND TRACK LOOP
+// =====================
 
-        ctx.strokeStyle=this.color;
-        ctx.lineWidth=2;
+async function detectHands(){
 
-        ctx.shadowBlur=20;
-        ctx.shadowColor=this.color;
+    if(video.readyState >= 2){
 
-        ctx.strokeRect(
-            this.x,
-            this.y,
-            this.size,
-            this.size
-        );
+        await hands.send({
+            image: video
+        });
 
-        ctx.restore();
     }
-}
 
-function createBlueprintBox(x,y){
-
-    savedShapes.push(
-        new BlueprintBox(
-            x,
-            y,
-            80,
-            "#66ccff"
-        )
+    requestAnimationFrame(
+        detectHands
     );
 
 }
 
-canvas.addEventListener("click",(e)=>{
+detectHands();
 
-    createBlueprintBox(
-        e.clientX,
-        e.clientY
-    );
 
-});
+// =====================
+// BLUEPRINT DRAW LOOP
+// =====================
 
-function render(){
+function renderHands(){
 
     ctx.clearRect(
         0,
@@ -866,15 +427,1719 @@ function render(){
         canvas.height
     );
 
-    savedShapes.forEach(shape=>{
-        shape.draw(ctx);
+    handData.forEach(hand=>{
+
+        hand.forEach(point=>{
+
+            const x =
+            point.x *
+            canvas.width;
+
+            const y =
+            point.y *
+            canvas.height;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                x,
+                y,
+                6,
+                0,
+                Math.PI*2
+            );
+
+            ctx.fillStyle =
+            "#00f3ff";
+
+            ctx.shadowBlur =
+            20;
+
+            ctx.shadowColor =
+            "#00f3ff";
+
+            ctx.fill();
+
+        });
+
+        // Index Finger Tip
+        const tip = hand[8];
+
+        const tx =
+        tip.x *
+        canvas.width;
+
+        const ty =
+        tip.y *
+        canvas.height;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            tx,
+            ty,
+            15,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fillStyle =
+        "#ffffff";
+
+        ctx.shadowBlur =
+        30;
+
+        ctx.fill();
+
     });
 
-    requestAnimationFrame(render);
+    document
+    .getElementById(
+        "objectCount"
+    )
+    .innerText =
+    handData.length;
+
+    requestAnimationFrame(
+        renderHands
+    );
+
 }
 
-render();
+renderHands();
+// ======================
+// STEP 3 : BLUEPRINT CORE
+// ======================
 
-    </script>
+let blueprintLines = [];
+
+let drawingMode = false;
+
+let eraseMode = false;
+
+let pinchDistance = 0;
+
+
+// Distance Formula
+function getDistance(x1,y1,x2,y2){
+
+    return Math.sqrt(
+        (x2-x1)*(x2-x1)+
+        (y2-y1)*(y2-y1)
+    );
+
+}
+
+
+// Pinch Detection
+function isPinching(hand){
+
+    const thumb = hand[4];
+
+    const index = hand[8];
+
+    const d = getDistance(
+
+        thumb.x,
+        thumb.y,
+
+        index.x,
+        index.y
+
+    );
+
+    return d < 0.05;
+
+}
+
+
+// ======================
+// DRAW OBJECT
+// ======================
+
+function addBlueprintPoint(x,y){
+
+    blueprintLines.push({
+
+        x:x,
+        y:y,
+        color:"#66ccff"
+
+    });
+
+}
+
+
+// ======================
+// RENDER LOOP UPGRADE
+// ======================
+
+function renderBlueprint(){
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    // DRAW SAVED LINE
+    if(blueprintLines.length>1){
+
+        ctx.save();
+
+        ctx.strokeStyle="#66ccff";
+
+        ctx.lineWidth=3;
+
+        ctx.shadowBlur=20;
+
+        ctx.shadowColor="#66ccff";
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            blueprintLines[0].x,
+            blueprintLines[0].y
+        );
+
+        for(let i=1;i<blueprintLines.length;i++){
+
+            ctx.lineTo(
+                blueprintLines[i].x,
+                blueprintLines[i].y
+            );
+
+        }
+
+        ctx.stroke();
+
+        ctx.restore();
+
+    }
+
+    handData.forEach(hand=>{
+
+        const index = hand[8];
+
+        const thumb = hand[4];
+
+        const ix =
+        index.x*canvas.width;
+
+        const iy =
+        index.y*canvas.height;
+
+        const tx =
+        thumb.x*canvas.width;
+
+        const ty =
+        thumb.y*canvas.height;
+
+        // Draw finger
+        ctx.beginPath();
+
+        ctx.arc(
+            ix,
+            iy,
+            12,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fillStyle="#ffffff";
+
+        ctx.shadowBlur=25;
+
+        ctx.fill();
+
+
+        // PINCH = DRAW
+
+        if(isPinching(hand)){
+
+            drawingMode=true;
+
+            document
+            .getElementById(
+                "modeStatus"
+            )
+            .innerText=
+            "DRAW MODE";
+
+            addBlueprintPoint(
+                ix,
+                iy
+            );
+
+        }
+
+    });
+
+    requestAnimationFrame(
+        renderBlueprint
+    );
+
+}
+
+renderBlueprint();
+
+
+// ======================
+// AIR ERASER
+// ======================
+
+function eraseNear(x,y){
+
+    blueprintLines =
+    blueprintLines.filter(p=>{
+
+        const d = getDistance(
+
+            x,
+            y,
+
+            p.x,
+            p.y
+
+        );
+
+        return d > 50;
+
+    });
+
+}
+
+
+// ======================
+// DOUBLE HAND ERASE
+// ======================
+
+setInterval(()=>{
+
+    if(handData.length===2){
+
+        const h1=
+        handData[0];
+
+        const h2=
+        handData[1];
+
+        if(
+            isPinching(h1)
+            &&
+            isPinching(h2)
+        ){
+
+            document
+            .getElementById(
+                "modeStatus"
+            )
+            .innerText=
+            "AIR ERASER";
+
+            const p=
+            h1[8];
+
+            eraseNear(
+
+                p.x*
+                canvas.width,
+
+                p.y*
+                canvas.height
+
+            );
+
+        }
+
+    }
+
+},50);
+
+    // =======================
+// STEP 4 : OBJECT ENGINE
+// =======================
+
+let blueprintObjects = [];
+
+let currentColor = "#66ccff";
+
+let zoomLevel = 1;
+
+class BlueprintObject{
+
+    constructor(type,x,y,size,color){
+
+        this.type = type;
+        this.x = x;
+        this.y = y;
+        this.size = size;
+        this.color = color;
+
+    }
+
+}
+
+
+// =======================
+// OBJECT CREATE
+// =======================
+
+function createBox(x,y){
+
+    blueprintObjects.push({
+
+        type:"box",
+
+        x:x,
+        y:y,
+
+        width:120,
+        height:120,
+
+        color:currentColor
+
+    });
+
+}
+
+function createCircle(x,y){
+
+    blueprintObjects.push({
+
+        type:"circle",
+
+        x:x,
+        y:y,
+
+        radius:60,
+
+        color:currentColor
+
+    });
+
+}
+
+
+// =======================
+// DRAW OBJECTS
+// =======================
+
+function drawObjects(){
+
+    blueprintObjects.forEach(obj=>{
+
+        ctx.save();
+
+        ctx.strokeStyle =
+        obj.color;
+
+        ctx.lineWidth = 2;
+
+        ctx.shadowBlur = 20;
+
+        ctx.shadowColor =
+        obj.color;
+
+        if(obj.type==="box"){
+
+            ctx.strokeRect(
+
+                obj.x,
+                obj.y,
+
+                obj.width*
+                zoomLevel,
+
+                obj.height*
+                zoomLevel
+
+            );
+
+        }
+
+        if(obj.type==="circle"){
+
+            ctx.beginPath();
+
+            ctx.arc(
+
+                obj.x,
+                obj.y,
+
+                obj.radius*
+                zoomLevel,
+
+                0,
+                Math.PI*2
+
+            );
+
+            ctx.stroke();
+
+        }
+
+        ctx.restore();
+
+    });
+
+}
+
+
+// =======================
+// GESTURE LOGIC
+// =======================
+
+let lastObjectTime = 0;
+
+function objectGestures(){
+
+    if(handData.length===1){
+
+        const hand=
+        handData[0];
+
+        const index=
+        hand[8];
+
+        const middle=
+        hand[12];
+
+        const ring=
+        hand[16];
+
+        const pinky=
+        hand[20];
+
+        const ix=
+        index.x*canvas.width;
+
+        const iy=
+        index.y*canvas.height;
+
+        const now=
+        Date.now();
+
+        // Victory Gesture
+
+        if(
+
+            index.y < hand[6].y &&
+            middle.y < hand[10].y &&
+            ring.y > hand[14].y
+
+        ){
+
+            if(now-lastObjectTime>1000){
+
+                createCircle(
+                    ix,
+                    iy
+                );
+
+                lastObjectTime=now;
+
+            }
+
+        }
+
+        // Open Hand
+
+        if(
+
+            index.y < hand[6].y &&
+            middle.y < hand[10].y &&
+            ring.y < hand[14].y &&
+            pinky.y < hand[18].y
+
+        ){
+
+            if(now-lastObjectTime>1000){
+
+                createBox(
+                    ix,
+                    iy
+                );
+
+                lastObjectTime=now;
+
+            }
+
+        }
+
+    }
+
+}
+
+
+// =======================
+// TWO HAND ZOOM
+// =======================
+
+let previousZoomDistance = 0;
+
+function zoomControl(){
+
+    if(handData.length!==2)
+    return;
+
+    const a=
+    handData[0][8];
+
+    const b=
+    handData[1][8];
+
+    const dist=
+    Math.hypot(
+
+        a.x-b.x,
+        a.y-b.y
+
+    );
+
+    if(previousZoomDistance!==0){
+
+        if(dist>
+        previousZoomDistance){
+
+            zoomLevel += 0.01;
+
+        }else{
+
+            zoomLevel -= 0.01;
+
+        }
+
+        zoomLevel=
+        Math.max(
+            0.3,
+            Math.min(
+                zoomLevel,
+                5
+            )
+        );
+
+    }
+
+    previousZoomDistance=
+    dist;
+
+}
+
+
+// =======================
+// SAVE SYSTEM
+// =======================
+
+function saveObjects(){
+
+    localStorage.setItem(
+
+        "blueprint_objects",
+
+        JSON.stringify(
+            blueprintObjects
+        )
+
+    );
+
+}
+
+function loadObjects(){
+
+    const data=
+
+    JSON.parse(
+
+        localStorage.getItem(
+            "blueprint_objects"
+        )
+
+    ) || [];
+
+    blueprintObjects = data;
+
+}
+
+loadObjects();
+
+setInterval(
+    saveObjects,
+    3000
+);
+
+
+// =======================
+// COLOR PALETTE
+// =======================
+
+const colors=[
+
+"#66ccff",
+"#00ffff",
+"#ff00ff",
+"#00ff66",
+"#ffff00"
+
+];
+
+setInterval(()=>{
+
+    currentColor=
+
+    colors[
+        Math.floor(
+            Math.random()*
+            colors.length
+        )
+    ];
+
+},5000);
+
+
+// =======================
+// AREA FORMULA
+// =======================
+
+function boxArea(w,h){
+
+    return w*h;
+
+}
+
+function circleArea(r){
+
+    return Math.PI*r*r;
+
+}
+
+
+// =======================
+// MAIN UPDATE
+// =======================
+
+setInterval(()=>{
+
+    objectGestures();
+
+    zoomControl();
+
+},50);
+
+
+// =======================
+// STEP 5 : 3D BLUEPRINT CORE
+// =======================
+
+let scene;
+let camera3D;
+let renderer;
+let cubes = [];
+
+function init3D(){
+
+    scene = new THREE.Scene();
+
+    camera3D =
+    new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth/window.innerHeight,
+        0.1,
+        1000
+    );
+
+    renderer =
+    new THREE.WebGLRenderer({
+        alpha:true,
+        antialias:true
+    });
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+
+    renderer.domElement.style.position="absolute";
+    renderer.domElement.style.top="0";
+    renderer.domElement.style.left="0";
+    renderer.domElement.style.zIndex="1";
+
+    document.body.appendChild(
+        renderer.domElement
+    );
+
+    camera3D.position.z = 5;
+
+}
+
+init3D();
+
+
+// =======================
+// CREATE HOLOGRAM CUBE
+// =======================
+
+function create3DCube(){
+
+    const geometry =
+    new THREE.BoxGeometry(
+        1,
+        1,
+        1
+    );
+
+    const material =
+    new THREE.MeshBasicMaterial({
+
+        color:0x66ccff,
+
+        wireframe:true
+
+    });
+
+    const cube =
+    new THREE.Mesh(
+        geometry,
+        material
+    );
+
+    cube.position.x =
+    (Math.random()*4)-2;
+
+    cube.position.y =
+    (Math.random()*4)-2;
+
+    scene.add(cube);
+
+    cubes.push(cube);
+
+}
+
+
+// =======================
+// TWO HAND CREATE CUBE
+// =======================
+
+let cubeCooldown = 0;
+
+function createCubeGesture(){
+
+    if(handData.length!==2)
+    return;
+
+    const now=Date.now();
+
+    if(now-cubeCooldown<1500)
+    return;
+
+    const h1=handData[0];
+    const h2=handData[1];
+
+    const pinch1=isPinching(h1);
+    const pinch2=isPinching(h2);
+
+    if(pinch1 && pinch2){
+
+        create3DCube();
+
+        cubeCooldown = now;
+
+        document
+        .getElementById(
+            "modeStatus"
+        )
+        .innerText =
+        "3D CUBE";
+
+    }
+
+}
+
+
+// =======================
+// ROTATE ALL CUBES
+// =======================
+
+function rotateCubes(){
+
+    cubes.forEach(cube=>{
+
+        cube.rotation.x += 0.01;
+
+        cube.rotation.y += 0.01;
+
+    });
+
+}
+
+
+// =======================
+// VOLUME FORMULA
+// =======================
+
+function cubeVolume(side){
+
+    return side*side*side;
+
+}
+
+
+// =======================
+// ANIMATION LOOP
+// =======================
+
+function animate3D(){
+
+    requestAnimationFrame(
+        animate3D
+    );
+
+    rotateCubes();
+
+    renderer.render(
+        scene,
+        camera3D
+    );
+
+}
+
+animate3D();
+
+
+// =======================
+// MAIN UPDATE
+// =======================
+
+setInterval(()=>{
+
+    createCubeGesture();
+
+},50);
+// =======================
+// STEP 6 : OBJECT CONTROL
+// =======================
+
+let selectedCube = null;
+
+let undoStack = [];
+let redoStack = [];
+
+
+// =======================
+// SAVE STATE
+// =======================
+
+function saveState(){
+
+    undoStack.push(
+
+        JSON.stringify(
+            blueprintObjects
+        )
+
+    );
+
+    if(
+        undoStack.length > 30
+    ){
+
+        undoStack.shift();
+
+    }
+
+}
+
+
+// =======================
+// UNDO
+// =======================
+
+function undo(){
+
+    if(
+        undoStack.length === 0
+    ) return;
+
+    redoStack.push(
+
+        JSON.stringify(
+            blueprintObjects
+        )
+
+    );
+
+    blueprintObjects =
+
+    JSON.parse(
+
+        undoStack.pop()
+
+    );
+
+}
+
+
+// =======================
+// REDO
+// =======================
+
+function redo(){
+
+    if(
+        redoStack.length === 0
+    ) return;
+
+    undoStack.push(
+
+        JSON.stringify(
+            blueprintObjects
+        )
+
+    );
+
+    blueprintObjects =
+
+    JSON.parse(
+
+        redoStack.pop()
+
+    );
+
+}
+
+
+// =======================
+// GRID SNAP
+// =======================
+
+function snap(value){
+
+    return Math.round(
+        value / 20
+    ) * 20;
+
+}
+
+
+// =======================
+// SELECT OBJECT
+// =======================
+
+function selectObject(x,y){
+
+    selectedCube = null;
+
+    blueprintObjects.forEach(obj=>{
+
+        const d = Math.hypot(
+
+            obj.x - x,
+
+            obj.y - y
+
+        );
+
+        if(d < 80){
+
+            selectedCube = obj;
+
+        }
+
+    });
+
+}
+
+
+// =======================
+// MOVE OBJECT
+// =======================
+
+function moveSelected(x,y){
+
+    if(!selectedCube)
+    return;
+
+    selectedCube.x =
+    snap(x);
+
+    selectedCube.y =
+    snap(y);
+
+}
+
+
+// =======================
+// PINCH SELECT
+// =======================
+
+function selectionGesture(){
+
+    if(
+        handData.length !== 1
+    ) return;
+
+    const hand =
+    handData[0];
+
+    if(
+        !isPinching(hand)
+    ) return;
+
+    const tip =
+    hand[8];
+
+    const x =
+    tip.x *
+    canvas.width;
+
+    const y =
+    tip.y *
+    canvas.height;
+
+    selectObject(
+        x,
+        y
+    );
+
+    moveSelected(
+        x,
+        y
+    );
+
+}
+
+
+// =======================
+// LENGTH FORMULA
+// =======================
+
+function lengthMeasure(
+
+    x1,
+    y1,
+    x2,
+    y2
+
+){
+
+    return Math.sqrt(
+
+        Math.pow(
+            x2-x1,
+            2
+        )
+
+        +
+
+        Math.pow(
+            y2-y1,
+            2
+        )
+
+    );
+
+}
+
+
+// =======================
+// LOCK OBJECT
+// =======================
+
+function lockSelected(){
+
+    if(selectedCube){
+
+        selectedCube.locked =
+        true;
+
+    }
+
+}
+
+
+// =======================
+// EXPORT JSON
+// =======================
+
+function exportProject(){
+
+    const data =
+
+    JSON.stringify({
+
+        objects:
+        blueprintObjects,
+
+        cubes:
+        cubes.length
+
+    });
+
+    const blob =
+
+    new Blob(
+        [data],
+        {
+            type:
+            "application/json"
+        }
+    );
+
+    const link =
+    document.createElement(
+        "a"
+    );
+
+    link.href =
+
+    URL.createObjectURL(
+        blob
+    );
+
+    link.download =
+    "R07_Project.json";
+
+    link.click();
+
+}
+
+
+// =======================
+// KEYBOARD SHORTCUTS
+// =======================
+
+document.addEventListener(
+    "keydown",
+    e=>{
+
+    if(
+        e.key==="z"
+    ) undo();
+
+    if(
+        e.key==="y"
+    ) redo();
+
+});
+
+// ======================
+// STEP 7 : ADVANCED CONTROL
+// ======================
+
+let scaleDistance = 0;
+
+// Two-Hand Scale
+function scaleGesture(){
+
+    if(handData.length !== 2) return;
+
+    const a = handData[0][8];
+    const b = handData[1][8];
+
+    const dist = Math.hypot(
+        a.x - b.x,
+        a.y - b.y
+    );
+
+    if(scaleDistance !== 0 && selectedCube){
+
+        const factor =
+        dist / scaleDistance;
+
+        if(selectedCube.width){
+
+            selectedCube.width *= factor;
+            selectedCube.height *= factor;
+
+        }
+
+        if(selectedCube.radius){
+
+            selectedCube.radius *= factor;
+
+        }
+
+    }
+
+    scaleDistance = dist;
+}
+
+// Rotate Gesture
+function rotateGesture(){
+
+    if(!selectedCube) return;
+    if(handData.length !== 2) return;
+
+    selectedCube.rotation =
+    (selectedCube.rotation || 0) + 2;
+
+}
+
+// Hologram Pulse
+function hologramPulse(){
+
+    const pulse =
+    (Math.sin(Date.now()*0.005)+1)/2;
+
+    return 10 + pulse*20;
+    }
+function rectangleArea(w,h){
+    return w*h;
+}
+
+function circleArea(r){
+    return Math.PI*r*r;
+}
+
+function cubeVolume(side){
+    return side*side*side;
+        }
+
+const neonPalette = [
+"#00f3ff",
+"#66ccff",
+"#00ffcc",
+"#ff00ff",
+"#ffff00"
+];
+
+// ======================
+// STEP 8 : NANO LAB CORE
+// ======================
+
+let nanoParticles = [];
+
+class NanoParticle{
+
+    constructor(x,y){
+
+        this.x = x;
+        this.y = y;
+
+        this.vx =
+        (Math.random()-0.5)*2;
+
+        this.vy =
+        (Math.random()-0.5)*2;
+
+        this.life = 100;
+
+    }
+
+    update(){
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        this.life--;
+
+    }
+
+}
+
+function spawnNano(x,y){
+
+    for(let i=0;i<10;i++){
+
+        nanoParticles.push(
+            new NanoParticle(x,y)
+        );
+
+    }
+
+}
+
+function drawNano(){
+
+    nanoParticles =
+    nanoParticles.filter(
+        p=>p.life>0
+    );
+
+    nanoParticles.forEach(p=>{
+
+        p.update();
+
+        ctx.beginPath();
+
+        ctx.arc(
+            p.x,
+            p.y,
+            2,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fillStyle =
+        "#66ccff";
+
+        ctx.fill();
+
+    });
+
+}
+
+
+// ======================
+// LIVE MEASUREMENTS
+// ======================
+
+function showMeasurements(){
+
+    blueprintObjects.forEach(obj=>{
+
+        ctx.fillStyle =
+        "#ffffff";
+
+        ctx.font =
+        "14px Arial";
+
+        if(obj.width){
+
+            const area =
+            obj.width *
+            obj.height;
+
+            ctx.fillText(
+
+                "Area: "+
+                area.toFixed(0),
+
+                obj.x,
+                obj.y-10
+
+            );
+
+        }
+
+        if(obj.radius){
+
+            const area =
+            Math.PI *
+            obj.radius *
+            obj.radius;
+
+            ctx.fillText(
+
+                "Circle: "+
+                area.toFixed(0),
+
+                obj.x,
+                obj.y-10
+
+            );
+
+        }
+
+    });
+
+}
+
+
+// ======================
+// AUTO SAVE
+// ======================
+
+setInterval(()=>{
+
+    localStorage.setItem(
+
+        "R07_AUTOSAVE",
+
+        JSON.stringify(
+            blueprintObjects
+        )
+
+    );
+
+},5000);
+
+
+// ======================
+// LOAD AUTOSAVE
+// ======================
+
+const autoData =
+
+JSON.parse(
+
+localStorage.getItem(
+"R07_AUTOSAVE"
+)
+
+) || [];
+
+blueprintObjects.push(
+...autoData
+);
+// ======================
+// STEP 9 : PROJECT HUB
+// ======================
+
+let projectName = "Untitled";
+
+function saveProjectFile(){
+
+    const data = {
+
+        project: projectName,
+
+        objects: blueprintObjects,
+
+        created: new Date()
+
+    };
+
+    const blob = new Blob(
+        [
+            JSON.stringify(
+                data,
+                null,
+                2
+            )
+        ],
+        {
+            type:
+            "application/json"
+        }
+    );
+
+    const link =
+    document.createElement("a");
+
+    link.href =
+    URL.createObjectURL(blob);
+
+    link.download =
+    projectName + ".json";
+
+    link.click();
+
+}
+
+// ======================
+// PROJECT INFO PANEL
+// ======================
+
+function drawProjectInfo(){
+
+    ctx.save();
+
+    ctx.fillStyle =
+    "rgba(0,0,0,.5)";
+
+    ctx.fillRect(
+        20,
+        20,
+        260,
+        90
+    );
+
+    ctx.fillStyle =
+    "#00f3ff";
+
+    ctx.font =
+    "16px Arial";
+
+    ctx.fillText(
+        "Project : " +
+        projectName,
+        35,
+        50
+    );
+
+    ctx.fillText(
+        "Objects : " +
+        blueprintObjects.length,
+        35,
+        80
+    );
+
+    ctx.restore();
+
+}
+
+// ======================
+// MINI MAP
+// ======================
+
+function drawMiniMap(){
+
+    ctx.save();
+
+    ctx.strokeStyle =
+    "#66ccff";
+
+    ctx.strokeRect(
+        canvas.width-170,
+        20,
+        150,
+        150
+    );
+
+    blueprintObjects.forEach(
+        obj=>{
+
+        ctx.fillStyle =
+        "#00ffff";
+
+        ctx.fillRect(
+
+            canvas.width-170 +
+            (obj.x/20),
+
+            20 +
+            (obj.y/20),
+
+            4,
+            4
+
+        );
+
+    });
+
+    ctx.restore();
+
+}
+
+// ======================
+// AI SUGGEST PANEL
+// ======================
+
+function drawAISuggestion(){
+
+    ctx.save();
+
+    ctx.fillStyle =
+    "rgba(0,0,0,.4)";
+
+    ctx.fillRect(
+        20,
+        canvas.height-100,
+        350,
+        60
+    );
+
+    ctx.fillStyle =
+    "#ffffff";
+
+    ctx.font =
+    "14px Arial";
+
+    ctx.fillText(
+        "AI: Use two hands to scale objects",
+        35,
+        canvas.height-65
+    );
+
+    ctx.restore();
+
+    }
+// ======================
+// STEP 10 : COMMAND HUD
+// ======================
+
+let fps = 0;
+let frames = 0;
+let lastFPSUpdate = performance.now();
+
+function updateFPS(){
+
+    frames++;
+
+    const now =
+    performance.now();
+
+    if(now-lastFPSUpdate >= 1000){
+
+        fps = frames;
+        frames = 0;
+        lastFPSUpdate = now;
+
+    }
+
+}
+
+function drawHUD(){
+
+    ctx.save();
+
+    ctx.fillStyle =
+    "rgba(0,0,0,.45)";
+
+    ctx.fillRect(
+        canvas.width-260,
+        canvas.height-140,
+        240,
+        120
+    );
+
+    ctx.fillStyle =
+    "#00f3ff";
+
+    ctx.font =
+    "16px Arial";
+
+    ctx.fillText(
+        "FPS : " + fps,
+        canvas.width-240,
+        canvas.height-100
+    );
+
+    ctx.fillText(
+        "Hands : " + handData.length,
+        canvas.width-240,
+        canvas.height-70
+    );
+
+    ctx.fillText(
+        "Objects : " +
+        blueprintObjects.length,
+        canvas.width-240,
+        canvas.height-40
+    );
+
+    ctx.restore();
+
+}
+
+// ======================
+// SCREENSHOT
+// ======================
+
+function takeScreenshot(){
+
+    const link =
+    document.createElement("a");
+
+    link.download =
+    "R07_Blueprint.png";
+
+    link.href =
+    canvas.toDataURL(
+        "image/png"
+    );
+
+    link.click();
+
+}
+
+// ======================
+// NOTIFICATION
+// ======================
+
+function showNotification(msg){
+
+    console.log(
+        "[R07] " + msg
+    );
+
+    }
+
+
+</script>
+    
+
 </body>
-  </html>
+</html>
