@@ -801,5 +801,80 @@ activeParticles=[];
 },5000);
 
 </script>
+    <script>
+
+const savedShapes = [];
+
+class BlueprintBox{
+
+    constructor(x,y,size,color){
+        this.x=x;
+        this.y=y;
+        this.size=size;
+        this.color=color;
+    }
+
+    draw(ctx){
+
+        ctx.save();
+
+        ctx.strokeStyle=this.color;
+        ctx.lineWidth=2;
+
+        ctx.shadowBlur=20;
+        ctx.shadowColor=this.color;
+
+        ctx.strokeRect(
+            this.x,
+            this.y,
+            this.size,
+            this.size
+        );
+
+        ctx.restore();
+    }
+}
+
+function createBlueprintBox(x,y){
+
+    savedShapes.push(
+        new BlueprintBox(
+            x,
+            y,
+            80,
+            "#66ccff"
+        )
+    );
+
+}
+
+canvas.addEventListener("click",(e)=>{
+
+    createBlueprintBox(
+        e.clientX,
+        e.clientY
+    );
+
+});
+
+function render(){
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    savedShapes.forEach(shape=>{
+        shape.draw(ctx);
+    });
+
+    requestAnimationFrame(render);
+}
+
+render();
+
+    </script>
 </body>
   </html>
